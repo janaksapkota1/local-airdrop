@@ -17,7 +17,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"runtime"
@@ -247,17 +246,7 @@ func describeOffer(o *transfer.IncomingOffer) string {
 	return strings.Join(parts, " + ")
 }
 
-func copyToClipboard(text string) error {
-	for _, c := range [][]string{{"wl-copy"}, {"xclip", "-selection", "clipboard"}, {"xsel", "--clipboard", "--input"}} {
-		if _, err := exec.LookPath(c[0]); err != nil {
-			continue
-		}
-		cmd := exec.Command(c[0], c[1:]...)
-		cmd.Stdin = strings.NewReader(text)
-		return cmd.Run()
-	}
-	return errors.New("install wl-clipboard or xclip")
-}
+func copyToClipboard(text string) error { return systemClipboard{}.Write(text) }
 
 // ---------------------------------------------------------------- list
 

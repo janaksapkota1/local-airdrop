@@ -75,6 +75,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               value: s.autoAccept,
               onChanged: (v) => _save(s.copyWith(autoAccept: v)),
             ),
+            SwitchListTile(
+              secondary: const Icon(Icons.content_paste_go_outlined),
+              title: const Text('Sync clipboard with paired devices'),
+              subtitle: Text(Platform.isAndroid
+                  ? 'Text copied on your other devices lands on this phone\'s clipboard. '
+                      'What you copy here is sent when you open HomeDrop (Android only lets the app in front read it).'
+                  : 'Copied text is shared with paired devices that are online. '
+                      'Needs xclip (or wl-clipboard) installed.'),
+              isThreeLine: true,
+              value: s.clipboardSync,
+              onChanged: (v) => _save(s.copyWith(clipboardSync: v)),
+            ),
             if (widget.model.saved.isNotEmpty) ...[
               const Divider(),
               const ListTile(

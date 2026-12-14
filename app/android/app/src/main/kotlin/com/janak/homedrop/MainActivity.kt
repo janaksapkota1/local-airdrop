@@ -1,6 +1,7 @@
 package com.janak.homedrop
 
 import android.Manifest
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -32,6 +33,13 @@ class MainActivity : FlutterActivity() {
                         runOnUiThread { result.error("start", e.message, null) }
                     }
                 }
+                // The app tells us whether clipboard sync is on, so the
+                // clipboard is never read while it is off.
+                "clipboardSync" -> {
+                    clipSync = call.arguments as? Boolean ?: false
+                    if (clipSync && hasWindowFocus()) checkClipboard()
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
@@ -60,11 +68,46 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         inForeground = true
+        clipboard.addPrimaryClipChangedListener(clipListener)
     }
 
     override fun onPause() {
         inForeground = false
+        clipboard.removePrimaryClipChangedListener(clipListener)
         super.onPause()
+    }
+
+    // ------------------------------------------------------------ clipboard
+    // Android (10+) only lets the app in front read the clipboard, so what
+    // was copied elsewhere is sent when HomeDrop is opened, plus anything
+    // copied while it is open. Text from other devices is written by
+    // HomeDropService, which may do that in the background.
+
+    private val clipboard by lazy { getSystemService(ClipboardManager::class.java) }
+    private val clipListener = ClipboardManager.OnPrimaryClipChangedListener { checkClipboard() }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) checkClipboard() // reading needs window focus, not just onResume
+    }
+
+    private fun checkClipboard() {
+        if (!clipSync || Core.port == 0) return
+        // The description and its timestamp can be checked without reading
+        // the clip, which would show Android 12's "pasted" notice every time.
+        val desc = clipboard.primaryClipDescription ?: return
+        if (desc.timestamp == lastClipStamp) return
+        if (!desc.hasMimeType("text/*")) return
+        lastClipStamp = desc.timestamp
+        val text = clipboard.primaryClip?.takeIf { it.itemCount > 0 }
+            ?.getItemAt(0)?.coerceToText(this)?.toString()
+        if (text.isNullOrEmpty()) return
+        thread {
+            try {
+                Core.post("/api/clipboard", org.json.JSONObject().put("text", text).toString())
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private fun requestPermissionsIfNeeded() {
@@ -122,5 +165,7 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         @Volatile var inForeground = false
+        @Volatile var clipSync = false
+        @Volatile private var lastClipStamp = 0L
     }
 }

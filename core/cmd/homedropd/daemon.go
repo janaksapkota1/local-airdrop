@@ -34,7 +34,10 @@ func cmdDaemon(ctx context.Context, args []string) error {
 		return errors.New("a daemon is already running")
 	}
 
-	_, ep, err := control.Start(ctx, node.Config{DataDir: *data, Port: *port, Defaults: node.Settings{Name: host}}, *ctlPort)
+	_, ep, err := control.Start(ctx, node.Config{
+		DataDir: *data, Port: *port, Defaults: node.Settings{Name: host},
+		Clipboard: systemClipboard{},
+	}, *ctlPort)
 	if err != nil {
 		return err
 	}

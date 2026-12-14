@@ -36,6 +36,13 @@ Check that the codes match and accept. On Android you can also use **Share → H
 from any app. Received files go to `~/Downloads/HomeDrop` (Linux) or
 `Download/HomeDrop` (Android).
 
+**Clipboard sync** (Settings, off by default): text you copy is shared with
+your paired devices that are online. On Linux, install `xclip` (or
+`wl-clipboard`) and it works even with the window closed. On Android, text from
+other devices goes straight onto the phone's clipboard. Android only lets the
+app in front read the clipboard, so what you copy on the phone is sent when you
+open HomeDrop.
+
 If devices don't see each other (guest Wi-Fi, firewall, or an office where wired
 PCs and Wi-Fi are on separate VLANs), use the network icon to connect by IP
 address. You only need to do this once, on one of the two devices: the address is

@@ -5,6 +5,7 @@
 //	PUT  /v1/upload?session=&file=&chunk=    one chunk's raw bytes, CRC32C in trailer
 //	POST /v1/cancel?session=
 //	POST /v1/message                    chat message (paired devices only)
+//	POST /v1/clipboard                  clipboard text (paired devices only)
 //
 // Files are split into fixed-size chunks (chosen by the sender) that can be
 // uploaded in parallel and in any order, so even one big file uses several
@@ -68,6 +69,17 @@ type Message struct {
 }
 
 const maxMessageText = 64 << 10
+
+// Clip is the sender's clipboard text, pushed when clipboard sync is on.
+// Like Message, only paired devices may send it.
+type Clip struct {
+	SenderName string    `json:"senderName"`
+	Text       string    `json:"text"`
+	CopiedAt   time.Time `json:"copiedAt"`
+}
+
+// MaxClipText is the largest clipboard text that is synced.
+const MaxClipText = 1 << 20
 
 type OfferResponse struct {
 	Accepted bool   `json:"accepted"`

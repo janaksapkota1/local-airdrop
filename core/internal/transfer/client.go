@@ -43,6 +43,9 @@ var (
 	ErrDeclined  = errors.New("receiver declined")
 	ErrCancelled = errors.New("receiver cancelled the transfer")
 	ErrNotPaired = errors.New("devices are not paired yet")
+	// ErrClipboardOff: the receiver has clipboard sync turned off, or is an
+	// older version without it.
+	ErrClipboardOff = errors.New("clipboard sync is off on the other device")
 )
 
 // SendMessage delivers one chat message. It is safe to retry with the same ID.
@@ -54,6 +57,24 @@ func (c *Client) SendMessage(ctx context.Context, t Target, m Message) error {
 	var he *httpError
 	if errors.As(err, &he) && he.code == 403 {
 		return ErrNotPaired
+	}
+	return err
+}
+
+// SendClipboard pushes clipboard text to a paired device.
+func (c *Client) SendClipboard(ctx context.Context, t Target, clip Clip) error {
+	hc := c.httpClient(t.ID, 1)
+	defer hc.CloseIdleConnections()
+	body, _ := json.Marshal(clip)
+	err := doJSON(ctx, hc, "POST", "https://"+t.Addr+"/v1/clipboard", body, nil)
+	var he *httpError
+	if errors.As(err, &he) {
+		switch he.code {
+		case 403:
+			return ErrNotPaired
+		case 404, 409:
+			return ErrClipboardOff
+		}
 	}
 	return err
 }

@@ -53,6 +53,9 @@ type Hooks struct {
 	Progress     func(session string, o *IncomingOffer, done, total int64) // throttled
 	SessionDone  func(session string, o *IncomingOffer, dir string, err error)
 	Message      func(fromID string, m Message) // chat message from a paired device
+	// Clipboard receives clipboard text from a paired device. It returns
+	// false when clipboard sync is turned off here.
+	Clipboard func(fromID string, c Clip) bool
 }
 
 type Server struct {
@@ -118,6 +121,7 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	mux.HandleFunc("PUT /v1/upload", s.handleUpload)
 	mux.HandleFunc("POST /v1/cancel", s.handleCancel)
 	mux.HandleFunc("POST /v1/message", s.handleMessage)
+	mux.HandleFunc("POST /v1/clipboard", s.handleClipboard)
 
 	srv := &http.Server{
 		Handler:           mux,
@@ -548,6 +552,28 @@ func (s *Server) handleMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.hooks.Message != nil {
 		s.hooks.Message(fp, m)
+	}
+	writeJSON(w, 200, map[string]bool{"ok": true})
+}
+
+func (s *Server) handleClipboard(w http.ResponseWriter, r *http.Request) {
+	fp := peerFP(r)
+	if fp == "" || !s.trust.Trusted(fp) {
+		writeErr(w, 403, "not paired")
+		return
+	}
+	var c Clip
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, MaxClipText+4096)).Decode(&c); err != nil {
+		writeErr(w, 400, "bad clipboard: "+err.Error())
+		return
+	}
+	if c.Text == "" || len(c.Text) > MaxClipText {
+		writeErr(w, 400, "invalid clipboard")
+		return
+	}
+	if s.hooks.Clipboard == nil || !s.hooks.Clipboard(fp, c) {
+		writeErr(w, 409, "clipboard sync is off on this device")
+		return
 	}
 	writeJSON(w, 200, map[string]bool{"ok": true})
 }

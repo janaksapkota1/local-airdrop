@@ -86,6 +86,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }));
     WidgetsBinding.instance.addObserver(this);
     _subs.add(model.incomingChats.listen(_onIncomingChat));
+    _subs.add(model.incomingClips.listen((c) {
+      if (!mounted) return;
+      final preview = c.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Clipboard from ${c.fromName}: $preview', maxLines: 1, overflow: TextOverflow.ellipsis),
+      ));
+    }));
     // Files/text shared into HomeDrop from another Android app.
     ShareReceiver.listen((shared) {
       if (mounted) pickDeviceAndSend(context, model, shared);

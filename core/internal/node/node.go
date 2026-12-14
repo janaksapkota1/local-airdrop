@@ -27,6 +27,9 @@ type Settings struct {
 	Name        string `json:"name"`
 	DownloadDir string `json:"downloadDir"`
 	AutoAccept  bool   `json:"autoAccept"` // from trusted devices only
+	// ClipboardSync shares copied text with paired devices. Off by default:
+	// clipboards often hold passwords.
+	ClipboardSync bool `json:"clipboardSync"`
 }
 
 type Config struct {
@@ -36,6 +39,11 @@ type Config struct {
 	Defaults Settings
 	// DiscoveryPort overrides the UDP discovery port (tests only).
 	DiscoveryPort int
+	// Clipboard, if set, is watched and written for clipboard sync. Leave it
+	// nil where the UI does that itself (Android).
+	Clipboard Clipboard
+	// ClipboardPoll is how often Clipboard is checked (0 = every second).
+	ClipboardPoll time.Duration
 }
 
 type Self struct {
@@ -105,7 +113,7 @@ type TransferView struct {
 }
 
 type Event struct {
-	Type string `json:"type"` // peers | offer | offer_closed | transfer | text | settings
+	Type string `json:"type"` // peers | offer | offer_closed | transfer | chat | settings | clipboard | ...
 	Data any    `json:"data"`
 }
 
@@ -126,6 +134,9 @@ type Node struct {
 	subs      map[chan Event]struct{}
 	chats     map[string]*Conversation // peer ID → chat
 	saved     []SavedAddr              // devices added by IP address
+	clipLast  string                   // last clipboard text synced, either way
+
+	clipWrite sync.Mutex // serialises writes to cfg.Clipboard
 }
 
 // Start brings the device online. It runs until ctx is cancelled.
@@ -182,6 +193,9 @@ func Start(ctx context.Context, cfg Config) (*Node, error) {
 	}
 	n.disc.SetDirect(n.directHosts())
 	go n.probeSaved(ctx)
+	if cfg.Clipboard != nil {
+		go n.watchClipboard(ctx)
+	}
 	return n, nil
 }
 
@@ -380,7 +394,8 @@ func (n *Node) hooks() transfer.Hooks {
 			defer n.mu.Unlock()
 			n.receiveOfferTextLocked(o, text)
 		},
-		Message: n.receiveMessage,
+		Message:   n.receiveMessage,
+		Clipboard: n.receiveClipboard,
 		SessionStart: func(session string, o *transfer.IncomingOffer) {
 			n.mu.Lock()
 			defer n.mu.Unlock()

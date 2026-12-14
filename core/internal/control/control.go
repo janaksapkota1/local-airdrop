@@ -16,6 +16,7 @@
 //	POST /api/chats/{peer}/messages     {text}
 //	POST /api/chats/{peer}/read         clear unread count
 //	DELETE /api/chats/{peer}            delete history
+//	POST /api/clipboard                 {text} the user copied this → {sent: N}
 //
 // Every request needs "Authorization: Bearer <token>".
 package control
@@ -179,6 +180,20 @@ func Serve(ctx context.Context, n *node.Node, ln net.Listener, token string) err
 	mux.HandleFunc("DELETE /api/addresses/{addr}", func(w http.ResponseWriter, r *http.Request) {
 		n.RemoveAddress(r.PathValue("addr"))
 		writeJSON(w, 200, map[string]bool{"ok": true})
+	})
+	mux.HandleFunc("POST /api/clipboard", func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Text string `json:"text"`
+		}
+		if !readJSON(w, r, &req) {
+			return
+		}
+		sent, err := n.LocalClipboard(req.Text)
+		if err != nil {
+			writeErr(w, 400, err)
+			return
+		}
+		writeJSON(w, 200, map[string]int{"sent": sent})
 	})
 	mux.HandleFunc("POST /api/refresh", func(w http.ResponseWriter, r *http.Request) {
 		n.Refresh()

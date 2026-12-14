@@ -12,18 +12,35 @@ class Self {
 
 class Settings {
   final String name, downloadDir;
-  final bool autoAccept;
-  const Settings({required this.name, required this.downloadDir, required this.autoAccept});
+  final bool autoAccept, clipboardSync;
+  const Settings({
+    required this.name,
+    required this.downloadDir,
+    required this.autoAccept,
+    this.clipboardSync = false,
+  });
   Settings.fromJson(Map<String, dynamic> j)
       : name = j['name'] ?? '',
         downloadDir = j['downloadDir'] ?? '',
-        autoAccept = j['autoAccept'] ?? false;
-  Map<String, dynamic> toJson() => {'name': name, 'downloadDir': downloadDir, 'autoAccept': autoAccept};
-  Settings copyWith({String? name, String? downloadDir, bool? autoAccept}) => Settings(
+        autoAccept = j['autoAccept'] ?? false,
+        clipboardSync = j['clipboardSync'] ?? false;
+  Map<String, dynamic> toJson() =>
+      {'name': name, 'downloadDir': downloadDir, 'autoAccept': autoAccept, 'clipboardSync': clipboardSync};
+  Settings copyWith({String? name, String? downloadDir, bool? autoAccept, bool? clipboardSync}) => Settings(
         name: name ?? this.name,
         downloadDir: downloadDir ?? this.downloadDir,
         autoAccept: autoAccept ?? this.autoAccept,
+        clipboardSync: clipboardSync ?? this.clipboardSync,
       );
+}
+
+/// Clipboard text that arrived from another device (already on the clipboard).
+class ClipboardEvent {
+  final String fromId, fromName, text;
+  ClipboardEvent.fromJson(Map<String, dynamic> j)
+      : fromId = j['fromId'] ?? '',
+        fromName = j['fromName'] ?? '?',
+        text = j['text'] ?? '';
 }
 
 class Peer {

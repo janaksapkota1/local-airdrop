@@ -70,6 +70,10 @@ class CoreApi {
   Future<void> markRead(String peerId) => _req('POST', '/api/chats/$peerId/read');
   Future<void> deleteChat(String peerId) => _req('DELETE', '/api/chats/$peerId');
 
+  /// Reports text the user copied; returns how many devices it was sent to.
+  Future<int> localClipboard(String text) async =>
+      ((await _req('POST', '/api/clipboard', {'text': text}))['sent'] ?? 0) as int;
+
   /// Server-Sent Events stream. Ends when the connection drops.
   Stream<CoreEvent> events() async* {
     final client = http.Client();

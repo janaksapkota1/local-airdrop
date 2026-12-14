@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import 'api/api.dart';
 import 'api/launcher.dart';
@@ -40,6 +42,20 @@ class AppModel extends ChangeNotifier {
   Stream<String> get closedOffers => _closedCtrl.stream;
   final _chatCtrl = StreamController<IncomingChat>.broadcast();
   Stream<IncomingChat> get incomingChats => _chatCtrl.stream;
+  final _clipCtrl = StreamController<ClipboardEvent>.broadcast();
+
+  /// Clipboard text received from another device.
+  Stream<ClipboardEvent> get incomingClips => _clipCtrl.stream;
+
+  static const _coreChannel = MethodChannel('homedrop/core');
+
+  /// On Android the activity reads the clipboard (only the app in front may),
+  /// so it needs to know whether sync is on.
+  void _settingsChanged() {
+    if (Platform.isAndroid && settings != null) {
+      _coreChannel.invokeMethod('clipboardSync', settings!.clipboardSync).catchError((_) {});
+    }
+  }
 
   bool _disposed = false;
 
@@ -84,6 +100,7 @@ class AppModel extends ChangeNotifier {
     final s = await api!.state();
     self = Self.fromJson(s['self']);
     settings = Settings.fromJson(s['settings']);
+    _settingsChanged();
     peers = [for (final p in (s['peers'] ?? const [])) Peer.fromJson(p)];
     saved = [for (final a in (s['saved'] ?? const [])) SavedAddress.fromJson(a)];
     final newOffers = {for (final o in (s['offers'] ?? const [])) Offer.fromJson(o)};
@@ -192,9 +209,12 @@ class AppModel extends ChangeNotifier {
         threads.remove(e.data['peerId']);
       case 'settings':
         settings = Settings.fromJson(e.data);
+        _settingsChanged();
         if (self != null) {
           self = Self.fromJson({'id': self!.id, 'name': settings!.name, 'os': self!.os, 'port': self!.port});
         }
+      case 'clipboard':
+        _clipCtrl.add(ClipboardEvent.fromJson(e.data));
       case 'cleared':
         transfers.removeWhere((_, t) => !t.active);
     }

@@ -6,13 +6,17 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.MediaScannerConnection
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -24,7 +28,8 @@ import kotlin.concurrent.thread
  *  - runs the Go core inside a foreground service,
  *  - holds a Wi-Fi multicast lock (Android drops multicast without it),
  *  - turns incoming offers into notifications with Accept / Decline,
- *  - makes received files show up in the Files/Gallery apps.
+ *  - makes received files show up in the Files/Gallery apps,
+ *  - puts clipboard text from other devices on this phone's clipboard.
  */
 class HomeDropService : Service() {
     private var multicastLock: WifiManager.MulticastLock? = null
@@ -103,6 +108,13 @@ class HomeDropService : Service() {
                 }
             }
             "chat_read" -> nm.cancel(e.getJSONObject("data").getString("peerId").hashCode())
+            "clipboard" -> {
+                val d = e.getJSONObject("data")
+                val clip = ClipData.newPlainText("HomeDrop: ${d.optString("fromName")}", d.optString("text"))
+                Handler(Looper.getMainLooper()).post {
+                    getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+                }
+            }
             "transfer" -> {
                 val t = e.getJSONObject("data")
                 if (t.optString("direction") == "receive" && t.optString("state") == "done") scanReceived(t)
