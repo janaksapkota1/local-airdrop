@@ -191,17 +191,20 @@ func (s *Server) handleOffer(w http.ResponseWriter, r *http.Request) {
 	segs := make(map[int][]string, len(off.Files))
 	for _, it := range off.Files {
 		sg, err := SafeSegments(it.Path)
-		if err != nil || it.Size < 0 || ids[it.ID] || paths[it.Path] {
+		if err == nil {
+			sg = localSegments(sg)
+		}
+		if err != nil || it.Size < 0 || ids[it.ID] || paths[localKey(sg)] {
 			writeErr(w, 400, fmt.Sprintf("invalid file entry %q", it.Path))
 			return
 		}
-		ids[it.ID], paths[it.Path], segs[it.ID] = true, true, sg
+		ids[it.ID], paths[localKey(sg)], segs[it.ID] = true, true, sg
 		total += it.Size
 	}
 	for _, it := range off.Files {
 		sg := segs[it.ID]
 		for i := 1; i < len(sg); i++ {
-			if paths[strings.Join(sg[:i], "/")] {
+			if paths[localKey(sg[:i])] {
 				writeErr(w, 400, fmt.Sprintf("%q is both a file and a folder", strings.Join(sg[:i], "/")))
 				return
 			}

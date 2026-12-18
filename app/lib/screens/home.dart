@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../api/models.dart';
+import '../desktop.dart';
 import '../share.dart';
 import '../state.dart';
 import '../widgets/device_tile.dart';
@@ -64,10 +65,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ? (m.files!.fileCount == 1 ? 'Sent you ${m.files!.roots.first}' : 'Sent you ${m.files!.fileCount} files')
         : (m.text ?? '');
     // Desktop notification when the window isn't in front.
-    if (Platform.isLinux && !_focused) {
-      Process.run('notify-send', ['-a', 'HomeDrop', '-i', 'network-transmit-receive', c.peerName, body])
-          .catchError((_) => ProcessResult(0, 1, '', ''));
-    }
+    if (!_focused) notifyDesktop(c.peerName, body);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       duration: const Duration(seconds: 6),
       content: Text('${c.peerName}: $body', maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -368,6 +366,11 @@ class _ErrorView extends StatelessWidget {
               if (Platform.isLinux) ...[
                 const SizedBox(height: 16),
                 const Text('Tip: check `ufw allow 53530` and that no other HomeDrop is running.'),
+              ],
+              if (Platform.isWindows) ...[
+                const SizedBox(height: 16),
+                const Text('Tip: allow homedropd through Windows Firewall on private networks, '
+                    'and check that no other HomeDrop is running.'),
               ],
             ]),
           ),

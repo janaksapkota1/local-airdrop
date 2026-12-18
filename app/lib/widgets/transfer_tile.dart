@@ -1,9 +1,8 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../api/models.dart';
+import '../desktop.dart';
 import '../state.dart';
 
 class TransferTile extends StatelessWidget {
@@ -92,11 +91,11 @@ class TransferTile extends StatelessWidget {
           icon: const Icon(Icons.copy),
           onPressed: () => Clipboard.setData(ClipboardData(text: t.text!)),
         ),
-      if (!t.isSend && t.state == TransferState.done && t.dir != null && t.fileCount > 0 && Platform.isLinux)
+      if (!t.isSend && t.state == TransferState.done && t.dir != null && t.fileCount > 0 && canOpenFolder)
         IconButton(
           tooltip: 'Open folder',
           icon: const Icon(Icons.folder_open),
-          onPressed: () => Process.run('xdg-open', [t.dir!]),
+          onPressed: () => openFolder(t.dir!),
         ),
     ];
   }

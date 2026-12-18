@@ -9,9 +9,9 @@ import 'api.dart';
 
 /// Finds or starts the Go core and returns a client for it.
 ///
-/// * Linux: the core runs as a separate `homedropd daemon` process so it keeps
-///   receiving after the window is closed. Its endpoint is in
-///   ~/.config/homedrop/control.json.
+/// * Linux and Windows: the core runs as a separate `homedropd daemon` process
+///   so it keeps receiving after the window is closed. Its endpoint is in
+///   control.json in the config directory (see [configDirFor]).
 /// * Android: the core is linked into the app (gomobile) and runs inside a
 ///   foreground service; we ask the service for the endpoint.
 class CoreLauncher {
@@ -25,11 +25,21 @@ class CoreLauncher {
     return _connectDesktop();
   }
 
-  static String get _configDir {
-    final xdg = Platform.environment['XDG_CONFIG_HOME'];
-    final home = Platform.environment['HOME'] ?? '.';
+  static String get _configDir => configDirFor(Platform.isWindows, Platform.environment);
+
+  /// The daemon's data directory: where Go's os.UserConfigDir points, plus
+  /// "homedrop". Both sides must agree, or the app cannot find control.json.
+  static String configDirFor(bool windows, Map<String, String> env) {
+    if (windows) {
+      return '${env['APPDATA'] ?? '${env['USERPROFILE'] ?? '.'}\\AppData\\Roaming'}\\homedrop';
+    }
+    final xdg = env['XDG_CONFIG_HOME'];
+    final home = env['HOME'] ?? '.';
     return '${xdg != null && xdg.isNotEmpty ? xdg : '$home/.config'}/homedrop';
   }
+
+  /// The daemon's file name on this OS.
+  static String daemonFileName(bool windows) => windows ? 'homedropd.exe' : 'homedropd';
 
   static Future<CoreApi?> _existing() async {
     try {
@@ -49,10 +59,11 @@ class CoreLauncher {
   /// bundle, or core/bin when running from the source tree.
   static String? _daemonPath() {
     final exeDir = File(Platform.resolvedExecutable).parent.path;
+    final name = daemonFileName(Platform.isWindows);
     final candidates = [
-      '$exeDir/homedropd',
-      '$exeDir/lib/homedropd',
-      '${Directory.current.path}/../core/bin/homedropd',
+      '$exeDir/$name',
+      '$exeDir/lib/$name',
+      '${Directory.current.path}/../core/bin/$name',
     ];
     for (final c in candidates) {
       if (File(c).existsSync()) return c;
@@ -66,7 +77,7 @@ class CoreLauncher {
 
     final path = _daemonPath();
     if (path == null) {
-      throw CoreError('homedropd not found. Build it with: cd core && go build -o bin/homedropd ./cmd/homedropd');
+      throw CoreError('homedropd not found. Build it with: scripts/build-core.sh ${Platform.isWindows ? 'windows' : 'linux'}');
     }
     // Detached: the daemon outlives this window so you can still receive.
     await Process.start(path, ['daemon'], mode: ProcessStartMode.detached);

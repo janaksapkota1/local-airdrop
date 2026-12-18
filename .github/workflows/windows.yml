@@ -1,0 +1,46 @@
+# Builds the Windows app (Flutter cannot build it from Linux).
+# Run it from the Actions tab, or push a v* tag. The zip is attached to the run.
+name: Windows build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache-dependency-path: core/go.sum
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Test core
+        working-directory: core
+        run: go test ./...
+
+      - name: Build core
+        shell: bash
+        run: scripts/build-core.sh windows
+
+      - name: Test app
+        working-directory: app
+        run: flutter test
+
+      - name: Build app
+        working-directory: app
+        run: flutter build windows --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: homedrop-windows
+          path: app/build/windows/x64/runner/Release/

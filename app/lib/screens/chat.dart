@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../api/models.dart';
+import '../desktop.dart';
 import '../state.dart';
 import '../widgets/device_tile.dart';
 
@@ -371,11 +372,11 @@ class _FilesContent extends StatelessWidget {
               icon: Icon(Icons.close, color: color),
               onPressed: () => model.api?.cancel(t.id).catchError((_) {}),
             ),
-          if (!message.out && state == 'done' && f.dir != null && Platform.isLinux)
+          if (!message.out && state == 'done' && f.dir != null && canOpenFolder)
             IconButton(
               tooltip: 'Open folder',
               icon: Icon(Icons.folder_open, color: color),
-              onPressed: () => Process.run('xdg-open', [f.dir!]),
+              onPressed: () => openFolder(f.dir!),
             ),
         ]),
         if (state == 'running' && t != null) ...[

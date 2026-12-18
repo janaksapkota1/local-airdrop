@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Builds the Go core for every target:
 #   core/bin/homedropd                 Linux daemon/CLI (bundled into the Linux app)
+#   core/bin/homedropd.exe             Windows daemon (bundled into the Windows app)
 #   app/android/app/libs/homedrop.aar  Android library (gomobile)
 #
-# usage: scripts/build-core.sh [linux|android|all]   (default: all)
+# usage: scripts/build-core.sh [linux|windows|android|all]   (default: all)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$PWD
@@ -15,6 +16,13 @@ export PATH=$HOME/go/bin:$PATH
 if [[ $what == linux || $what == all ]]; then
   echo "→ building core/bin/homedropd"
   (cd core && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/homedropd ./cmd/homedropd)
+fi
+
+if [[ $what == windows || $what == all ]]; then
+  # windowsgui: no console window pops up when the app starts the daemon.
+  echo "→ building core/bin/homedropd.exe"
+  (cd core && GOOS=windows GOARCH=amd64 CGO_ENABLED=0 \
+     go build -trimpath -ldflags="-s -w -H=windowsgui" -o bin/homedropd.exe ./cmd/homedropd)
 fi
 
 if [[ $what == android || $what == all ]]; then
